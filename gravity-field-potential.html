@@ -1,0 +1,1370 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pole grawitacyjne - symulator</title>
+  <style>
+    :root {
+      --bg: #0b1320;
+      --panel: #11213a;
+      --panel-2: #173056;
+      --text: #e8f1ff;
+      --muted: #b7c9ea;
+      --accent: #ffb347;
+      --danger: #ff6b6b;
+      --ok: #66d99d;
+      --grid: rgba(255, 255, 255, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Tahoma, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 15% 20%, #1a2d4f 0%, transparent 35%),
+        radial-gradient(circle at 80% 80%, #1f355f 0%, transparent 40%),
+        var(--bg);
+      min-height: 100vh;
+    }
+
+    .app {
+      width: min(1920px, calc(100vw - 24px));
+      margin: 0 auto;
+      padding: 16px;
+      display: grid;
+      grid-template-columns: clamp(280px, 20vw, 340px) minmax(0, 1fr);
+      gap: 18px;
+    }
+
+    .panel {
+      background: linear-gradient(165deg, var(--panel), var(--panel-2));
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 12px;
+      padding: 14px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+      height: fit-content;
+      position: sticky;
+      top: 16px;
+    }
+
+    h1 {
+      margin: 0 0 8px 0;
+      font-size: 1.18rem;
+      line-height: 1.3;
+    }
+
+    p { margin: 6px 0; color: var(--muted); }
+
+    .group {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    label { font-size: 0.92rem; color: var(--muted); }
+
+    input[type="number"], input[type="range"], select {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 8px;
+      padding: 6px 8px;
+    }
+
+    input[type="range"] { padding: 0; }
+    input[type="checkbox"] { width: auto; accent-color: #ffb347; }
+
+    button {
+      width: 100%;
+      border: 0;
+      border-radius: 8px;
+      padding: 8px 10px;
+      color: #0e1a30;
+      font-weight: 700;
+      background: var(--accent);
+      cursor: pointer;
+      margin-top: 6px;
+    }
+
+    button.alt {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    button.danger { background: var(--danger); color: white; }
+
+    .hint {
+      font-size: 0.84rem;
+      color: var(--muted);
+      line-height: 1.3;
+    }
+
+    .stats {
+      font-size: 0.88rem;
+      line-height: 1.35;
+      color: var(--text);
+      background: rgba(0, 0, 0, 0.18);
+      border-radius: 8px;
+      padding: 8px;
+    }
+
+    .main {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+      align-items: start;
+    }
+
+    .card {
+      background: rgba(7, 14, 26, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .card h2 {
+      margin: 0 0 8px 0;
+      font-size: 1rem;
+      color: #d6e6ff;
+    }
+
+    canvas {
+      width: 100%;
+      height: auto;
+      aspect-ratio: 1 / 1;
+      flex: 0 0 auto;
+      background: #06101e;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      display: block;
+    }
+
+    #potentialCanvas {
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #fieldCanvas {
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    .legend {
+      font-size: 0.84rem;
+      color: var(--muted);
+      margin-top: 8px;
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      vertical-align: middle;
+      margin-right: 5px;
+    }
+
+    .card.potentialCard {
+      padding: 0;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .card.potentialCard h2 {
+      margin: 10px 12px 6px 12px;
+      flex: 0 0 auto;
+    }
+
+    .card.potentialCard #potentialCanvas {
+      width: 100%;
+      height: auto;
+      aspect-ratio: 1 / 1;
+      border: 0;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 0;
+    }
+
+    @media (max-width: 1400px) {
+      .main { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 1040px) {
+      .app { grid-template-columns: 1fr; }
+      .panel { position: static; }
+      .main { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="panel">
+      <h1>Grawitacja: pole, potencjał, energia</h1>
+      <p>Kliknij, aby dodać masę. Kliknij istniejącą kulę, przeciągnij ją lub usuń.</p>
+
+      <div class="group">
+        <p class="hint">Nowe ciała są dodawane z domyślną masą 200.</p>
+        <div id="selectedMassPanel" style="display:none; margin-top:10px;">
+          <div class="row">
+            <label for="selectedMass">Masa zaznaczonej kuli</label>
+            <span id="selectedMassVal">150</span>
+          </div>
+          <input id="selectedMass" type="range" min="20" max="3000" step="10" value="150" />
+          <button id="removeSelected" class="danger">Usuń zaznaczoną kulę</button>
+        </div>
+        <button id="clearMasses" class="alt">Usuń wszystkie masy stałe</button>
+      </div>
+
+      <div class="group">
+        <p class="hint">Masa kuli testowej jest stała i niezmienna (m=10). Ustaw v0 rysując strzałkę: pierwszy klik stawia kulkę, ruch myszy ustawia kierunek i wartość, drugi klik zatwierdza.</p>
+        <button id="placeProbe" class="alt">Tryb: ustaw kulę testową kliknięciem</button>
+        <button id="startStop">Start / Pauza symulacji</button>
+        <button id="resetProbe" class="alt">Reset kuli i trajektorii</button>
+        <div class="row" style="margin-top:10px;">
+          <label for="pausedSpeed">Prędkość kulki (pauza)</label>
+          <span id="pausedSpeedVal">0.0</span>
+        </div>
+        <input id="pausedSpeed" type="range" min="0" max="420" step="0.2" value="0" />
+      </div>
+
+      <div class="group">
+        <div class="row">
+          <label for="fieldDensity">Gęstość pola</label>
+          <span id="fieldDensityVal">18</span>
+        </div>
+        <input id="fieldDensity" type="range" min="10" max="30" step="1" value="18" />
+        <div class="row" style="margin-top:8px;">
+          <label for="showPotential2D">Gradient potencjału 2D</label>
+          <input id="showPotential2D" type="checkbox" />
+        </div>
+        <div class="row" style="margin-top:8px;">
+          <label for="showEnergyMask2D">Maska dostępności energii</label>
+          <input id="showEnergyMask2D" type="checkbox" />
+        </div>
+      </div>
+
+      <div class="group">
+        <div class="stats" id="stats">
+          Dodaj przynajmniej jedną masę stałą.
+        </div>
+      </div>
+
+    </aside>
+
+    <main class="main">
+      <section class="card">
+        <h2>Pole wektorowe + trajektoria</h2>
+        <canvas id="fieldCanvas" width="760" height="760"></canvas>
+        <div class="legend">
+          <span><i class="dot" style="background:#ffd26f"></i>Masy stałe</span>
+          <span><i class="dot" style="background:#75d1ff"></i>Kula testowa</span>
+          <span><i class="dot" style="background:#ff8f8f"></i>Trajektoria</span>
+        </div>
+        <p id="potentialReadout" class="hint">Potencjał pod kursorem: -</p>
+      </section>
+
+      <section class="card potentialCard">
+        <h2>Wykres 3D potencjału grawitacyjnego</h2>
+        <canvas id="potentialCanvas" width="760" height="760"></canvas>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const G = 600;
+    const SOFTENING = 1.2;
+    const dt = 1 / 60;
+    const BASE_SIM_SUBSTEPS = 12;
+    const MAX_SIM_SUBSTEPS = 120;
+    const YOSHIDA_W1 = 1 / (2 - Math.cbrt(2));
+    const YOSHIDA_W0 = -Math.cbrt(2) / (2 - Math.cbrt(2));
+    const PROBE_MASS = 10;
+    const DEFAULT_FIXED_MASS = 200;
+    const AIM_SPEED_SCALE = 0.0055;
+    const AIM_MAX_SPEED = 320;
+
+    const fieldCanvas = document.getElementById('fieldCanvas');
+    const fctx = fieldCanvas.getContext('2d');
+    const potentialCanvas = document.getElementById('potentialCanvas');
+    const pctx = potentialCanvas.getContext('2d');
+
+    const selectedMassPanel = document.getElementById('selectedMassPanel');
+    const selectedMassInput = document.getElementById('selectedMass');
+    const selectedMassVal = document.getElementById('selectedMassVal');
+    const removeSelectedBtn = document.getElementById('removeSelected');
+    const clearMassesBtn = document.getElementById('clearMasses');
+    const placeProbeBtn = document.getElementById('placeProbe');
+    const startStopBtn = document.getElementById('startStop');
+    const resetProbeBtn = document.getElementById('resetProbe');
+    const pausedSpeedInput = document.getElementById('pausedSpeed');
+    const pausedSpeedVal = document.getElementById('pausedSpeedVal');
+    const fieldDensityInput = document.getElementById('fieldDensity');
+    const fieldDensityVal = document.getElementById('fieldDensityVal');
+    const showPotential2DInput = document.getElementById('showPotential2D');
+    const showEnergyMask2DInput = document.getElementById('showEnergyMask2D');
+    const potentialReadoutEl = document.getElementById('potentialReadout');
+    const statsEl = document.getElementById('stats');
+
+    const state = {
+      fixedBodies: [],
+      probe: null,
+      placingProbe: false,
+      running: false,
+      energyRef: null,
+      trajectory: [],
+      fieldDensity: Number(fieldDensityInput.value),
+      showPotential2D: false,
+      showEnergyMask2D: false,
+      selectedFixedIndex: -1,
+      potentialView: {
+        yaw: Math.PI,
+        pitch: Math.PI,
+        zoom: 1,
+        depthRef: 22000,
+        rotating: false,
+        lastX: 0,
+        lastY: 0
+      },
+      fieldPointer: {
+        active: false,
+        moved: false,
+        pointerId: null,
+        startX: 0,
+        startY: 0,
+        dragBodyIndex: -1
+      },
+      probeDraft: {
+        active: false,
+        anchorX: 0,
+        anchorY: 0,
+        cursorX: 0,
+        cursorY: 0,
+        vx: 0,
+        vy: 0,
+        speed: 0
+      },
+      hoverField: {
+        active: false,
+        potential: 0
+      },
+      heatmap2D: {
+        canvas: document.createElement('canvas'),
+        width: 220,
+        height: 220,
+        dirty: true
+      },
+      energyMask2D: {
+        canvas: document.createElement('canvas'),
+        width: 220,
+        height: 220,
+        dirty: true,
+        lastBudget: null
+      }
+    };
+
+    function clamp(val, min, max) {
+      return Math.max(min, Math.min(max, val));
+    }
+
+    function set3DZoom(nextZoom) {
+      state.potentialView.zoom = clamp(nextZoom, 0.45, 3.2);
+    }
+
+    function resizePotentialCanvasToDisplay() {
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.max(1, Math.floor(potentialCanvas.clientWidth * dpr));
+      const h = Math.max(1, Math.floor(potentialCanvas.clientHeight * dpr));
+      if (potentialCanvas.width !== w || potentialCanvas.height !== h) {
+        potentialCanvas.width = w;
+        potentialCanvas.height = h;
+      }
+    }
+
+    function markPotentialDirty() {
+      state.heatmap2D.dirty = true;
+      state.energyMask2D.dirty = true;
+    }
+
+    function invalidateEnergyReference() {
+      state.energyRef = null;
+      state.energyMask2D.dirty = true;
+      state.energyMask2D.lastBudget = null;
+    }
+
+    function getEnergyBudgetForMask() {
+      if (!state.probe) return null;
+      if (state.energyRef !== null) return state.energyRef;
+      return probeEnergies(state.probe).total;
+    }
+
+    function rebuildPotentialHeatmap2D() {
+      const hm = state.heatmap2D;
+      const w = hm.width;
+      const h = hm.height;
+      const c = hm.canvas;
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext('2d');
+      const img = ctx.createImageData(w, h);
+      const data = img.data;
+
+      if (!state.fixedBodies.length) {
+        ctx.clearRect(0, 0, w, h);
+        hm.dirty = false;
+        return;
+      }
+
+      const vals = new Float32Array(w * h);
+      let minV = Infinity;
+      let maxV = -Infinity;
+      for (let j = 0; j < h; j++) {
+        for (let i = 0; i < w; i++) {
+          const x = (i / (w - 1)) * fieldCanvas.width;
+          const y = (j / (h - 1)) * fieldCanvas.height;
+          const v = vectorFieldAt(x, y).potential;
+          vals[j * w + i] = v;
+          if (v < minV) minV = v;
+          if (v > maxV) maxV = v;
+        }
+      }
+
+      const depths = Array.from(vals, (v) => Math.max(0, -v));
+      depths.sort((a, b) => a - b);
+      const p98 = depths[Math.floor((depths.length - 1) * 0.98)];
+      const depthCap = Math.max(1e-6, p98);
+      const depthScale = Math.max(20, depthCap * 0.08);
+      for (let j = 0; j < h; j++) {
+        for (let i = 0; i < w; i++) {
+          const idx = j * w + i;
+          const v = vals[idx];
+          const depth = Math.max(0, -v);
+          const depthClamped = Math.min(depth, depthCap);
+          const depthNorm = Math.log1p(depthClamped / depthScale) / Math.log1p(depthCap / depthScale);
+          const light = 1 - Math.pow(clamp(depthNorm, 0, 1), 1.12);
+          const blue = Math.round(235 * light);
+          const green = Math.round(165 * light * light);
+          const red = Math.round(58 * light * light * light);
+          const p = idx * 4;
+          data[p] = red;
+          data[p + 1] = green;
+          data[p + 2] = blue;
+          data[p + 3] = 255;
+        }
+      }
+
+      ctx.putImageData(img, 0, 0);
+      hm.dirty = false;
+    }
+
+    function rebuildEnergyMaskHeatmap2D(energyBudget) {
+      const hm = state.energyMask2D;
+      const w = hm.width;
+      const h = hm.height;
+      const c = hm.canvas;
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext('2d');
+      const img = ctx.createImageData(w, h);
+      const data = img.data;
+
+      if (!state.fixedBodies.length || energyBudget === null) {
+        ctx.clearRect(0, 0, w, h);
+        hm.dirty = false;
+        hm.lastBudget = energyBudget;
+        return;
+      }
+
+      let maxNeg = 1e-6;
+      const diffVals = new Float32Array(w * h);
+      for (let j = 0; j < h; j++) {
+        for (let i = 0; i < w; i++) {
+          const x = (i / (w - 1)) * fieldCanvas.width;
+          const y = (j / (h - 1)) * fieldCanvas.height;
+          const u = PROBE_MASS * vectorFieldAt(x, y).potential;
+          const diff = energyBudget - u;
+          diffVals[j * w + i] = diff;
+          if (diff < 0) maxNeg = Math.max(maxNeg, -diff);
+        }
+      }
+
+      const negScale = Math.max(1, maxNeg * 0.08);
+      for (let j = 0; j < h; j++) {
+        for (let i = 0; i < w; i++) {
+          const idx = j * w + i;
+          const diff = diffVals[idx];
+          let r = 0;
+          let g = 0;
+          let b = 0;
+          let a = 0;
+          if (diff < 0) {
+            const t = Math.log1p((-diff) / negScale) / Math.log1p(maxNeg / negScale);
+            const q = clamp(t, 0, 1);
+            r = Math.round(85 + 170 * q);
+            g = Math.round(8 * (1 - q));
+            b = Math.round(8 * (1 - q));
+            a = Math.round(90 + 150 * q);
+          }
+          const p = idx * 4;
+          data[p] = r;
+          data[p + 1] = g;
+          data[p + 2] = b;
+          data[p + 3] = a;
+        }
+      }
+
+      ctx.putImageData(img, 0, 0);
+      hm.dirty = false;
+      hm.lastBudget = energyBudget;
+    }
+
+    function vectorFieldAt(x, y) {
+      let ax = 0;
+      let ay = 0;
+      let potential = 0;
+
+      for (const b of state.fixedBodies) {
+        const dx = b.x - x;
+        const dy = b.y - y;
+        const r2 = dx * dx + dy * dy + SOFTENING * SOFTENING;
+        const r = Math.sqrt(r2);
+        const invR3 = 1 / (r2 * r);
+        const a = G * b.m;
+
+        ax += a * dx * invR3;
+        ay += a * dy * invR3;
+        potential += -G * b.m / r;
+      }
+
+      return { ax, ay, potential };
+    }
+
+    function probeEnergies(p) {
+      const v2 = p.vx * p.vx + p.vy * p.vy;
+      const kinetic = 0.5 * p.m * v2;
+      const potential = p.m * vectorFieldAt(p.x, p.y).potential;
+      return { v2, kinetic, potential, total: kinetic + potential };
+    }
+
+    function velocityFromAim(ax, ay, cx, cy) {
+      const dx = cx - ax;
+      const dy = cy - ay;
+      const L = Math.sqrt(dx * dx + dy * dy);
+      if (L < 1e-6) return { vx: 0, vy: 0, speed: 0 };
+      const speed = clamp(AIM_SPEED_SCALE * L * L, 0, AIM_MAX_SPEED);
+      return {
+        speed,
+        vx: speed * (dx / L),
+        vy: speed * (dy / L)
+      };
+    }
+
+    function updateProbeDraftVelocityFromCursor() {
+      const d = state.probeDraft;
+      const init = velocityFromAim(d.anchorX, d.anchorY, d.cursorX, d.cursorY);
+      d.vx = init.vx;
+      d.vy = init.vy;
+      d.speed = init.speed;
+      if (state.probe) {
+        state.probe.vx = d.vx;
+        state.probe.vy = d.vy;
+      }
+    }
+
+    function setProbeSpeedKeepingDirection(nextSpeed) {
+      if (!state.probe) return;
+      const p = state.probe;
+      const v = Math.sqrt(p.vx * p.vx + p.vy * p.vy);
+      if (v > 1e-9) {
+        const s = nextSpeed / v;
+        p.vx *= s;
+        p.vy *= s;
+      } else {
+        p.vx = nextSpeed;
+        p.vy = 0;
+      }
+    }
+
+    function syncPausedSpeedControl() {
+      const enabled = !!state.probe && !state.running && !state.probeDraft.active;
+      pausedSpeedInput.disabled = !enabled;
+
+      if (state.probe) {
+        const speed = Math.sqrt(state.probe.vx * state.probe.vx + state.probe.vy * state.probe.vy);
+        pausedSpeedInput.value = String(clamp(speed, Number(pausedSpeedInput.min), Number(pausedSpeedInput.max)));
+        pausedSpeedVal.textContent = speed.toFixed(1);
+      } else {
+        pausedSpeedInput.value = '0';
+        pausedSpeedVal.textContent = '0.0';
+      }
+    }
+
+    function fixedBodyRadius(mass) {
+      return clamp(Math.sqrt(mass) * 0.7, 6, 18);
+    }
+
+    function syncSelectedMassPanel() {
+      const idx = state.selectedFixedIndex;
+      if (idx < 0 || idx >= state.fixedBodies.length) {
+        selectedMassPanel.style.display = 'none';
+        removeSelectedBtn.disabled = true;
+        return;
+      }
+      const body = state.fixedBodies[idx];
+      selectedMassPanel.style.display = 'block';
+      selectedMassInput.value = String(Math.round(body.m / 10) * 10);
+      selectedMassVal.textContent = body.m.toFixed(0);
+      removeSelectedBtn.disabled = false;
+    }
+
+    function findFixedBodyAt(x, y) {
+      for (let i = state.fixedBodies.length - 1; i >= 0; i--) {
+        const b = state.fixedBodies[i];
+        const dx = b.x - x;
+        const dy = b.y - y;
+        const hitR = fixedBodyRadius(b.m) + 6;
+        if (dx * dx + dy * dy <= hitR * hitR) return i;
+      }
+      return -1;
+    }
+
+    function removeSelectedFixedBody() {
+      const idx = state.selectedFixedIndex;
+      if (idx < 0 || idx >= state.fixedBodies.length) return;
+      state.fixedBodies.splice(idx, 1);
+      if (!state.fixedBodies.length) {
+        state.selectedFixedIndex = -1;
+      } else {
+        state.selectedFixedIndex = clamp(idx, 0, state.fixedBodies.length - 1);
+      }
+      syncSelectedMassPanel();
+      markPotentialDirty();
+    }
+
+    function canvasPointFromEvent(e) {
+      const rect = fieldCanvas.getBoundingClientRect();
+      const x = (e.clientX - rect.left) * (fieldCanvas.width / rect.width);
+      const y = (e.clientY - rect.top) * (fieldCanvas.height / rect.height);
+      return {
+        x: clamp(x, 0, fieldCanvas.width),
+        y: clamp(y, 0, fieldCanvas.height)
+      };
+    }
+
+    function drawArrow(ctx, x, y, vx, vy, color) {
+      const len = Math.sqrt(vx * vx + vy * vy);
+      if (len < 1e-7) return;
+
+      const tx = x + vx;
+      const ty = y + vy;
+
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.35;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(tx, ty);
+      ctx.stroke();
+
+      const ang = Math.atan2(ty - y, tx - x);
+      const ah = 4;
+      ctx.beginPath();
+      ctx.moveTo(tx, ty);
+      ctx.lineTo(tx - ah * Math.cos(ang - 0.5), ty - ah * Math.sin(ang - 0.5));
+      ctx.lineTo(tx - ah * Math.cos(ang + 0.5), ty - ah * Math.sin(ang + 0.5));
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
+
+    function speedToRedColor(speed, speedRef, alpha = 1) {
+      const t = clamp(speed / Math.max(1e-6, speedRef), 0, 1);
+      const red = Math.round(255 * Math.pow(t, 0.75));
+      return `rgba(${red},0,0,${alpha})`;
+    }
+
+    function drawFieldCanvas() {
+      const w = fieldCanvas.width;
+      const h = fieldCanvas.height;
+
+      fctx.clearRect(0, 0, w, h);
+      fctx.fillStyle = '#050d1a';
+      fctx.fillRect(0, 0, w, h);
+
+      if (state.showPotential2D) {
+        if (state.heatmap2D.dirty) rebuildPotentialHeatmap2D();
+        if (state.fixedBodies.length) {
+          fctx.save();
+          fctx.globalAlpha = 0.72;
+          fctx.imageSmoothingEnabled = true;
+          fctx.drawImage(state.heatmap2D.canvas, 0, 0, w, h);
+          fctx.restore();
+        }
+      }
+
+      if (state.showEnergyMask2D) {
+        const budget = getEnergyBudgetForMask();
+        const needRebuild = state.energyMask2D.dirty
+          || state.energyMask2D.lastBudget === null
+          || budget === null
+          || Math.abs((state.energyMask2D.lastBudget ?? 0) - budget) > 1e-4;
+        if (needRebuild) rebuildEnergyMaskHeatmap2D(budget);
+        if (state.fixedBodies.length && budget !== null) {
+          fctx.save();
+          fctx.globalAlpha = 1;
+          fctx.imageSmoothingEnabled = true;
+          fctx.drawImage(state.energyMask2D.canvas, 0, 0, w, h);
+          fctx.restore();
+        }
+      }
+
+      const n = state.fieldDensity;
+      const stepX = w / n;
+      const stepY = h / n;
+      const fieldSamples = [];
+      let maxMag = 1e-6;
+      for (let ix = 1; ix < n; ix++) {
+        for (let iy = 1; iy < n; iy++) {
+          const x = ix * stepX;
+          const y = iy * stepY;
+          const { ax, ay } = vectorFieldAt(x, y);
+          const mag = Math.sqrt(ax * ax + ay * ay);
+          if (mag > maxMag) maxMag = mag;
+          fieldSamples.push({ x, y, ax, ay, mag });
+        }
+      }
+      for (const s of fieldSamples) {
+        if (s.mag < 1e-8) continue;
+        const nMag = Math.log1p(s.mag * 0.25) / Math.log1p(maxMag * 0.25);
+        const arrowLen = 3 + 24 * Math.pow(nMag, 0.85);
+        const ux = s.ax / s.mag;
+        const uy = s.ay / s.mag;
+        const alpha = 0.16 + 0.82 * nMag;
+        const hue = 188 + 28 * nMag;
+        drawArrow(
+          fctx,
+          s.x,
+          s.y,
+          ux * arrowLen,
+          uy * arrowLen,
+          `hsla(${hue.toFixed(1)}, 95%, 72%, ${alpha.toFixed(3)})`
+        );
+      }
+
+      for (const b of state.fixedBodies) {
+        const r = fixedBodyRadius(b.m);
+        fctx.beginPath();
+        fctx.arc(b.x, b.y, r, 0, Math.PI * 2);
+        fctx.fillStyle = '#ffd26f';
+        fctx.fill();
+        fctx.strokeStyle = 'rgba(0,0,0,0.45)';
+        fctx.stroke();
+      }
+
+      if (state.selectedFixedIndex >= 0 && state.selectedFixedIndex < state.fixedBodies.length) {
+        const b = state.fixedBodies[state.selectedFixedIndex];
+        const r = fixedBodyRadius(b.m) + 5;
+        fctx.beginPath();
+        fctx.arc(b.x, b.y, r, 0, Math.PI * 2);
+        fctx.strokeStyle = '#ffffff';
+        fctx.lineWidth = 2;
+        fctx.stroke();
+      }
+
+      if (state.trajectory.length > 1) {
+        let speedRef = 1;
+        for (let i = 0; i < state.trajectory.length; i++) {
+          speedRef = Math.max(speedRef, state.trajectory[i].speed || 0);
+        }
+        fctx.lineWidth = 2;
+        for (let i = 1; i < state.trajectory.length; i++) {
+          const p0 = state.trajectory[i - 1];
+          const p1 = state.trajectory[i];
+          const s = p1.speed || 0;
+          fctx.beginPath();
+          fctx.moveTo(p0.x, p0.y);
+          fctx.lineTo(p1.x, p1.y);
+          fctx.strokeStyle = speedToRedColor(s, speedRef, 0.96);
+          fctx.stroke();
+        }
+      }
+
+      if (state.probe) {
+        fctx.beginPath();
+        fctx.arc(state.probe.x, state.probe.y, 7, 0, Math.PI * 2);
+        fctx.fillStyle = '#75d1ff';
+        fctx.fill();
+        fctx.strokeStyle = '#08344c';
+        fctx.stroke();
+      }
+
+      if (state.probeDraft.active) {
+        const d = state.probeDraft;
+        fctx.beginPath();
+        fctx.moveTo(d.anchorX, d.anchorY);
+        fctx.lineTo(d.cursorX, d.cursorY);
+        fctx.strokeStyle = 'rgba(255,255,255,0.85)';
+        fctx.lineWidth = 2;
+        fctx.stroke();
+        const ang = Math.atan2(d.cursorY - d.anchorY, d.cursorX - d.anchorX);
+        const ah = 8;
+        fctx.beginPath();
+        fctx.moveTo(d.cursorX, d.cursorY);
+        fctx.lineTo(d.cursorX - ah * Math.cos(ang - 0.45), d.cursorY - ah * Math.sin(ang - 0.45));
+        fctx.lineTo(d.cursorX - ah * Math.cos(ang + 0.45), d.cursorY - ah * Math.sin(ang + 0.45));
+        fctx.closePath();
+        fctx.fillStyle = 'rgba(255,255,255,0.9)';
+        fctx.fill();
+      }
+
+    }
+
+    function drawPotentialCanvas() {
+      const w = potentialCanvas.width;
+      const h = potentialCanvas.height;
+      pctx.clearRect(0, 0, w, h);
+      pctx.fillStyle = '#06101e';
+      pctx.fillRect(0, 0, w, h);
+
+      const nx = 44;
+      const ny = 44;
+      function buildAdaptiveAxisCoords(count, size, axisKey) {
+        const fine = 320;
+        const eps = 28;
+        const influence = 55;
+        const weights = new Float64Array(fine);
+        const cdf = new Float64Array(fine);
+        for (let i = 0; i < fine; i++) {
+          const pos = (i / (fine - 1)) * size;
+          let wAxis = 1;
+          for (let k = 0; k < state.fixedBodies.length; k++) {
+            const b = state.fixedBodies[k];
+            const d = pos - b[axisKey];
+            wAxis += influence * Math.sqrt(Math.max(1, b.m)) / (d * d + eps * eps);
+          }
+          weights[i] = wAxis;
+        }
+        cdf[0] = 0;
+        for (let i = 1; i < fine; i++) {
+          cdf[i] = cdf[i - 1] + 0.5 * (weights[i - 1] + weights[i]);
+        }
+        const total = cdf[fine - 1];
+        const out = new Float64Array(count);
+        out[0] = 0;
+        out[count - 1] = size;
+        for (let j = 1; j < count - 1; j++) {
+          const target = (j / (count - 1)) * total;
+          let lo = 0;
+          let hi = fine - 1;
+          while (lo + 1 < hi) {
+            const mid = (lo + hi) >> 1;
+            if (cdf[mid] < target) lo = mid;
+            else hi = mid;
+          }
+          const span = Math.max(1e-9, cdf[hi] - cdf[lo]);
+          const t = (target - cdf[lo]) / span;
+          out[j] = ((lo + t) / (fine - 1)) * size;
+        }
+        return out;
+      }
+      const xCoords = buildAdaptiveAxisCoords(nx, fieldCanvas.width, 'x');
+      const yCoords = buildAdaptiveAxisCoords(ny, fieldCanvas.height, 'y');
+      const vals = Array.from({ length: nx }, () => Array(ny).fill(0));
+      let minV = Infinity;
+      let maxV = -Infinity;
+      for (let i = 0; i < nx; i++) {
+        for (let j = 0; j < ny; j++) {
+          const x = xCoords[i];
+          const y = yCoords[j];
+          const v = vectorFieldAt(x, y).potential;
+          vals[i][j] = v;
+          if (v < minV) minV = v;
+          if (v > maxV) maxV = v;
+        }
+      }
+
+      const zScale = 165;
+      const scaleXY = 8.5;
+      const ox = w * 0.5;
+      const oy = h * 0.50;
+      const yaw = state.potentialView.yaw;
+      const pitch = state.potentialView.pitch;
+      const zoom = state.potentialView.zoom;
+      const depthRef = state.potentialView.depthRef;
+      const cosY = Math.cos(yaw);
+      const sinY = Math.sin(yaw);
+      const cosP = Math.cos(pitch);
+      const sinP = Math.sin(pitch);
+
+      function projectXY(x, y, v) {
+        const X = ((x / fieldCanvas.width) - 0.5) * ((nx - 1) * scaleXY);
+        const Y = ((y / fieldCanvas.height) - 0.5) * ((ny - 1) * scaleXY);
+        const zn = Math.asinh(Math.max(0, -v) / depthRef);
+        const Z = zn * zScale;
+
+        const x1 = X * cosY - Y * sinY;
+        const y1 = X * sinY + Y * cosY;
+        const y2 = y1 * cosP + Z * sinP;
+        const z2 = y1 * sinP - Z * cosP;
+        const depth = 3000;
+        const denom = Math.max(80, depth + z2 + 320);
+        const persp = (depth / denom) * zoom;
+        return { x: ox - x1 * persp, y: oy + y2 * 0.95 * persp, zn };
+      }
+      function project(i, j, v) {
+        return projectXY(xCoords[i], yCoords[j], v);
+      }
+
+      for (let j = ny - 1; j >= 0; j--) {
+        pctx.beginPath();
+        for (let i = 0; i < nx; i++) {
+          const pt = project(i, j, vals[i][j]);
+          if (i === 0) pctx.moveTo(pt.x, pt.y);
+          else pctx.lineTo(pt.x, pt.y);
+        }
+        const hue = 205 + (j / ny) * 38;
+        const major = (j % 4 === 0);
+        pctx.strokeStyle = major
+          ? `hsla(${hue}, 88%, 76%, 0.62)`
+          : `hsla(${hue}, 72%, 68%, 0.28)`;
+        pctx.lineWidth = major ? 1.1 : 0.8;
+        pctx.stroke();
+      }
+
+      for (let i = 0; i < nx; i++) {
+        pctx.beginPath();
+        for (let j = 0; j < ny; j++) {
+          const pt = project(i, j, vals[i][j]);
+          if (j === 0) pctx.moveTo(pt.x, pt.y);
+          else pctx.lineTo(pt.x, pt.y);
+        }
+        const major = (i % 4 === 0);
+        pctx.strokeStyle = major ? 'rgba(225,240,255,0.34)' : 'rgba(255,255,255,0.12)';
+        pctx.lineWidth = major ? 1.05 : 0.75;
+        pctx.stroke();
+      }
+
+      for (let i = 0; i < state.fixedBodies.length; i++) {
+        const b = state.fixedBodies[i];
+        const v = vectorFieldAt(b.x, b.y).potential;
+        const pt = projectXY(b.x, b.y, v);
+
+        pctx.beginPath();
+        pctx.arc(pt.x, pt.y, 5, 0, Math.PI * 2);
+        pctx.fillStyle = i === state.selectedFixedIndex ? '#ffffff' : '#ffd26f';
+        pctx.fill();
+        pctx.strokeStyle = 'rgba(0,0,0,0.5)';
+        pctx.lineWidth = 1;
+        pctx.stroke();
+      }
+
+      if (state.trajectory.length > 1) {
+        let speedRef = 1;
+        for (let i = 0; i < state.trajectory.length; i++) {
+          speedRef = Math.max(speedRef, state.trajectory[i].speed || 0);
+        }
+        const samples = new Array(state.trajectory.length);
+        for (let k = 0; k < state.trajectory.length; k++) {
+          const t = state.trajectory[k];
+          const v = vectorFieldAt(t.x, t.y).potential;
+          const pt = projectXY(t.x, t.y, v);
+          samples[k] = { x: pt.x, y: pt.y, speed: t.speed || 0 };
+        }
+        const lastPt = samples[samples.length - 1];
+        pctx.lineWidth = 2;
+        for (let i = 1; i < samples.length; i++) {
+          const p0 = samples[i - 1];
+          const p1 = samples[i];
+          pctx.beginPath();
+          pctx.moveTo(p0.x, p0.y);
+          pctx.lineTo(p1.x, p1.y);
+          pctx.strokeStyle = speedToRedColor(p1.speed, speedRef, 0.95);
+          pctx.stroke();
+        }
+
+        pctx.beginPath();
+        pctx.arc(lastPt.x, lastPt.y, 4.5, 0, Math.PI * 2);
+        pctx.fillStyle = '#75d1ff';
+        pctx.fill();
+        pctx.strokeStyle = 'rgba(0,0,0,0.55)';
+        pctx.lineWidth = 1;
+        pctx.stroke();
+      }
+
+    }
+
+    function updateStats() {
+      if (state.placingProbe && state.probeDraft.active) {
+        const k0 = 0.5 * PROBE_MASS * state.probeDraft.speed * state.probeDraft.speed;
+        const u0 = PROBE_MASS * vectorFieldAt(state.probeDraft.anchorX, state.probeDraft.anchorY).potential;
+        const e0 = k0 + u0;
+        let txt = `Ustawianie v0: m=${PROBE_MASS}, |v0|=${state.probeDraft.speed.toFixed(2)}`;
+        txt += `<br>Energia kinetyczna t=0: ${Math.round(k0)}`;
+        txt += `<br>Energia potencjalna t=0: ${Math.round(u0)}`;
+        txt += `<br>Energia całkowita t=0: ${Math.round(e0)}`;
+        statsEl.innerHTML = txt;
+      } else if (state.probe) {
+        const e = probeEnergies(state.probe);
+        if (state.energyRef === null) {
+          state.energyRef = e.total;
+        }
+        const totalConst = Math.round(state.energyRef);
+        const kineticShown = Math.round(e.kinetic);
+        const potentialShown = totalConst - kineticShown;
+
+        let txt = `Kula: m=${PROBE_MASS}, x=${state.probe.x.toFixed(1)}, y=${state.probe.y.toFixed(1)}, |v|=${Math.sqrt(e.v2).toFixed(2)}`;
+        txt += `<br>Energia kinetyczna: ${kineticShown}`;
+        txt += `<br>Energia potencjalna: ${potentialShown}`;
+        txt += `<br>Energia całkowita: ${totalConst}`;
+        statsEl.innerHTML = txt;
+      } else {
+        statsEl.textContent = 'Ustaw kulę testową, aby obserwować jej parametry.';
+      }
+    }
+
+    function stepSimulation() {
+      if (!state.running || !state.probe) return;
+
+      const p = state.probe;
+      function leapfrogStep(hh) {
+        const a1 = vectorFieldAt(p.x, p.y);
+        p.vx += 0.5 * a1.ax * hh;
+        p.vy += 0.5 * a1.ay * hh;
+        p.x += p.vx * hh;
+        p.y += p.vy * hh;
+        const a2 = vectorFieldAt(p.x, p.y);
+        p.vx += 0.5 * a2.ax * hh;
+        p.vy += 0.5 * a2.ay * hh;
+      }
+
+      function yoshida4Step(hh) {
+        leapfrogStep(YOSHIDA_W1 * hh);
+        leapfrogStep(YOSHIDA_W0 * hh);
+        leapfrogStep(YOSHIDA_W1 * hh);
+      }
+
+      const aStart = vectorFieldAt(p.x, p.y);
+      const aMag = Math.sqrt(aStart.ax * aStart.ax + aStart.ay * aStart.ay);
+      const localTau = Math.sqrt(SOFTENING / Math.max(1e-9, aMag));
+      const hTarget = Math.max(1e-4, 0.12 * localTau);
+      const adaptiveSubsteps = clamp(Math.ceil(dt / hTarget), BASE_SIM_SUBSTEPS, MAX_SIM_SUBSTEPS);
+
+      const h = dt / adaptiveSubsteps;
+      for (let i = 0; i < adaptiveSubsteps; i++) {
+        yoshida4Step(h);
+      }
+
+      state.trajectory.push({ x: p.x, y: p.y, speed: Math.sqrt(p.vx * p.vx + p.vy * p.vy) });
+      if (state.trajectory.length > 1500) state.trajectory.shift();
+
+      const out = p.x < -40 || p.x > fieldCanvas.width + 40 || p.y < -40 || p.y > fieldCanvas.height + 40;
+      if (out) {
+        state.running = false;
+      }
+    }
+
+    function render() {
+      resizePotentialCanvasToDisplay();
+      stepSimulation();
+      drawFieldCanvas();
+      drawPotentialCanvas();
+      syncPausedSpeedControl();
+      updateStats();
+      requestAnimationFrame(render);
+    }
+
+    selectedMassInput.addEventListener('input', () => {
+      const idx = state.selectedFixedIndex;
+      if (idx < 0 || idx >= state.fixedBodies.length) return;
+      const m = Number(selectedMassInput.value);
+      state.fixedBodies[idx].m = m;
+      selectedMassVal.textContent = m.toFixed(0);
+      markPotentialDirty();
+      invalidateEnergyReference();
+    });
+
+    fieldDensityInput.addEventListener('input', () => {
+      state.fieldDensity = Number(fieldDensityInput.value);
+      fieldDensityVal.textContent = fieldDensityInput.value;
+    });
+
+    pausedSpeedInput.addEventListener('input', () => {
+      if (!state.probe || state.running || state.probeDraft.active) {
+        syncPausedSpeedControl();
+        return;
+      }
+      const nextSpeed = Number(pausedSpeedInput.value);
+      setProbeSpeedKeepingDirection(nextSpeed);
+      pausedSpeedVal.textContent = nextSpeed.toFixed(1);
+      state.energyRef = probeEnergies(state.probe).total;
+      state.energyMask2D.dirty = true;
+      state.energyMask2D.lastBudget = null;
+    });
+
+    showPotential2DInput.addEventListener('change', () => {
+      state.showPotential2D = showPotential2DInput.checked;
+      markPotentialDirty();
+    });
+
+    showEnergyMask2DInput.addEventListener('change', () => {
+      state.showEnergyMask2D = showEnergyMask2DInput.checked;
+      state.energyMask2D.dirty = true;
+    });
+
+    clearMassesBtn.addEventListener('click', () => {
+      state.fixedBodies = [];
+      state.selectedFixedIndex = -1;
+      syncSelectedMassPanel();
+      state.running = false;
+      state.trajectory = [];
+      markPotentialDirty();
+      invalidateEnergyReference();
+    });
+
+    removeSelectedBtn.addEventListener('click', () => {
+      removeSelectedFixedBody();
+      markPotentialDirty();
+      invalidateEnergyReference();
+    });
+
+    placeProbeBtn.addEventListener('click', () => {
+      state.placingProbe = !state.placingProbe;
+      if (state.placingProbe) {
+        state.selectedFixedIndex = -1;
+        syncSelectedMassPanel();
+      }
+      if (!state.placingProbe) {
+        state.probeDraft.active = false;
+      }
+      placeProbeBtn.textContent = state.placingProbe
+        ? 'Kliknij na planszy, aby ustawić kulę...'
+        : 'Tryb: ustaw kulę testową kliknięciem';
+      placeProbeBtn.style.background = state.placingProbe ? 'var(--ok)' : 'rgba(255,255,255,0.12)';
+      syncPausedSpeedControl();
+    });
+
+    startStopBtn.addEventListener('click', () => {
+      if (state.probe) {
+        if (!state.running) {
+          state.probeDraft.active = false;
+        }
+        if (!state.running && state.energyRef === null) {
+          state.energyRef = probeEnergies(state.probe).total;
+        }
+        state.running = !state.running;
+        syncPausedSpeedControl();
+      }
+    });
+
+    resetProbeBtn.addEventListener('click', () => {
+      state.probe = null;
+      state.probeDraft.active = false;
+      state.trajectory = [];
+      state.running = false;
+      invalidateEnergyReference();
+      state.placingProbe = false;
+      placeProbeBtn.textContent = 'Tryb: ustaw kulę testową kliknięciem';
+      placeProbeBtn.style.background = 'rgba(255,255,255,0.12)';
+      syncPausedSpeedControl();
+    });
+
+    fieldCanvas.addEventListener('pointerdown', (e) => {
+      const pt = canvasPointFromEvent(e);
+      const hit = findFixedBodyAt(pt.x, pt.y);
+      state.fieldPointer.active = true;
+      state.fieldPointer.moved = false;
+      state.fieldPointer.pointerId = e.pointerId;
+      state.fieldPointer.startX = pt.x;
+      state.fieldPointer.startY = pt.y;
+      state.fieldPointer.dragBodyIndex = hit;
+
+      if (!state.placingProbe && hit >= 0) {
+        fieldCanvas.style.cursor = 'grabbing';
+      }
+
+      fieldCanvas.setPointerCapture(e.pointerId);
+    });
+
+    fieldCanvas.addEventListener('pointermove', (e) => {
+      const pt = canvasPointFromEvent(e);
+      state.hoverField.active = true;
+      state.hoverField.potential = vectorFieldAt(pt.x, pt.y).potential;
+      potentialReadoutEl.textContent = `Potencjał pod kursorem: ${state.hoverField.potential.toFixed(1)}`;
+
+      if (state.placingProbe && state.probeDraft.active) {
+        state.probeDraft.cursorX = pt.x;
+        state.probeDraft.cursorY = pt.y;
+        updateProbeDraftVelocityFromCursor();
+      }
+
+      if (!state.fieldPointer.active || state.fieldPointer.pointerId !== e.pointerId) return;
+      const dx = pt.x - state.fieldPointer.startX;
+      const dy = pt.y - state.fieldPointer.startY;
+      if (!state.fieldPointer.moved && (dx * dx + dy * dy > 9)) {
+        state.fieldPointer.moved = true;
+      }
+
+      if (state.placingProbe || state.fieldPointer.dragBodyIndex < 0) return;
+      if (!state.fieldPointer.moved) return;
+      const idx = state.fieldPointer.dragBodyIndex;
+      if (idx < 0 || idx >= state.fixedBodies.length) return;
+      state.fixedBodies[idx].x = pt.x;
+      state.fixedBodies[idx].y = pt.y;
+      markPotentialDirty();
+      invalidateEnergyReference();
+    });
+
+    function endFieldPointer(e) {
+      if (!state.fieldPointer.active || state.fieldPointer.pointerId !== e.pointerId) return;
+      const pt = canvasPointFromEvent(e);
+      const draggedIdx = state.fieldPointer.dragBodyIndex;
+      const wasMoved = state.fieldPointer.moved;
+
+      if (state.placingProbe) {
+        if (!wasMoved) {
+          if (!state.probeDraft.active) {
+            state.probeDraft.active = true;
+            state.probeDraft.anchorX = pt.x;
+            state.probeDraft.anchorY = pt.y;
+            state.probeDraft.cursorX = pt.x;
+            state.probeDraft.cursorY = pt.y;
+            state.probeDraft.vx = 0;
+            state.probeDraft.vy = 0;
+            state.probeDraft.speed = 0;
+            state.probe = {
+              x: pt.x,
+              y: pt.y,
+              vx: 0,
+              vy: 0,
+              m: PROBE_MASS
+            };
+            state.trajectory = [{ x: pt.x, y: pt.y, speed: 0 }];
+            state.energyRef = null;
+            syncPausedSpeedControl();
+          } else {
+            state.probeDraft.cursorX = pt.x;
+            state.probeDraft.cursorY = pt.y;
+            updateProbeDraftVelocityFromCursor();
+            state.trajectory = [{ x: state.probe.x, y: state.probe.y, speed: state.probeDraft.speed }];
+            state.energyRef = probeEnergies(state.probe).total;
+            state.placingProbe = false;
+            placeProbeBtn.textContent = 'Tryb: ustaw kulę testową kliknięciem';
+            placeProbeBtn.style.background = 'rgba(255,255,255,0.12)';
+            syncPausedSpeedControl();
+          }
+        }
+      } else if (!wasMoved) {
+        if (draggedIdx >= 0) {
+          state.selectedFixedIndex = (state.selectedFixedIndex === draggedIdx) ? -1 : draggedIdx;
+          syncSelectedMassPanel();
+        } else {
+          state.fixedBodies.push({ x: pt.x, y: pt.y, m: DEFAULT_FIXED_MASS });
+          state.selectedFixedIndex = state.fixedBodies.length - 1;
+          syncSelectedMassPanel();
+          markPotentialDirty();
+          invalidateEnergyReference();
+        }
+      }
+
+      state.fieldPointer.active = false;
+      state.fieldPointer.moved = false;
+      state.fieldPointer.pointerId = null;
+      state.fieldPointer.dragBodyIndex = -1;
+      if (e && (e.type === 'pointerleave' || e.type === 'pointercancel')) {
+        state.hoverField.active = false;
+        potentialReadoutEl.textContent = 'Potencjał pod kursorem: -';
+        if (state.placingProbe && state.probeDraft.active) {
+          state.probeDraft.cursorX = state.probeDraft.anchorX;
+          state.probeDraft.cursorY = state.probeDraft.anchorY;
+          updateProbeDraftVelocityFromCursor();
+        }
+      }
+      fieldCanvas.style.cursor = 'crosshair';
+      if (e && typeof e.pointerId === 'number') {
+        fieldCanvas.releasePointerCapture(e.pointerId);
+      }
+    }
+
+    fieldCanvas.addEventListener('pointerup', endFieldPointer);
+    fieldCanvas.addEventListener('pointercancel', endFieldPointer);
+    fieldCanvas.addEventListener('pointerleave', endFieldPointer);
+    fieldCanvas.addEventListener('pointerenter', (e) => {
+      const pt = canvasPointFromEvent(e);
+      state.hoverField.active = true;
+      state.hoverField.potential = vectorFieldAt(pt.x, pt.y).potential;
+      potentialReadoutEl.textContent = `Potencjał pod kursorem: ${state.hoverField.potential.toFixed(1)}`;
+      if (state.placingProbe && state.probeDraft.active) {
+        state.probeDraft.cursorX = pt.x;
+        state.probeDraft.cursorY = pt.y;
+        updateProbeDraftVelocityFromCursor();
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      const t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        removeSelectedFixedBody();
+      }
+    });
+
+    potentialCanvas.addEventListener('pointerdown', (e) => {
+      state.potentialView.rotating = true;
+      state.potentialView.lastX = e.clientX;
+      state.potentialView.lastY = e.clientY;
+      potentialCanvas.style.cursor = 'grabbing';
+      potentialCanvas.setPointerCapture(e.pointerId);
+    });
+
+    potentialCanvas.addEventListener('pointermove', (e) => {
+      if (!state.potentialView.rotating) return;
+      const dx = e.clientX - state.potentialView.lastX;
+      const dy = e.clientY - state.potentialView.lastY;
+      state.potentialView.lastX = e.clientX;
+      state.potentialView.lastY = e.clientY;
+
+      state.potentialView.yaw -= dx * 0.01;
+      state.potentialView.pitch = clamp(state.potentialView.pitch + dy * 0.01, -1.35, 3.2);
+    });
+
+    potentialCanvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const factor = Math.exp(-e.deltaY * 0.0012);
+      set3DZoom(state.potentialView.zoom * factor);
+    }, { passive: false });
+
+    function endRotate3D(e) {
+      state.potentialView.rotating = false;
+      potentialCanvas.style.cursor = 'grab';
+      if (e && typeof e.pointerId === 'number') {
+        potentialCanvas.releasePointerCapture(e.pointerId);
+      }
+    }
+
+    potentialCanvas.addEventListener('pointerup', endRotate3D);
+    potentialCanvas.addEventListener('pointercancel', endRotate3D);
+    potentialCanvas.addEventListener('pointerleave', endRotate3D);
+
+    fieldDensityVal.textContent = fieldDensityInput.value;
+    syncSelectedMassPanel();
+    syncPausedSpeedControl();
+    render();
+  </script>
+</body>
+</html>
